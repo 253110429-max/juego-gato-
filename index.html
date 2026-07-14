@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mega Torneo de Gato - 8 Jugadores</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+        }
+        .glow-violet {
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+        }
+        .glow-rose {
+            box-shadow: 0 0 20px rgba(244, 63, 94, 0.3);
+        }
+        .cell-anim {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .cell-anim:hover {
+            transform: scale(1.05);
+        }
+        /* Confetti Canvas styling */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen overflow-x-hidden antialiased">
+
+    <!-- Confetti Canvas for Victory -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-tr from-violet-600 to-emerald-500 p-2.5 rounded-xl shadow-lg">
+                    <i class="fa-solid fa-gamepad text-2xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-violet-400 via-pink-400 to-emerald-400">
+                        ARENA DE GATO
+                    </h1>
+                    <p class="text-xs text-slate-400 font-medium tracking-wide uppercase">Torneo de Eliminación Directa</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button onclick="toggleMute()" id="mute-btn" class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 p-2.5 rounded-xl border border-slate-700 transition duration-200">
+                    <i id="mute-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+                <div class="text-xs bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-slate-300 font-semibold uppercase">Modo: 30s Límite</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-6 flex flex-col justify-center items-center">
+
+        <!-- STEP 1: PLAYER REGISTRATION SCREEN -->
+        <section id="step-registration" class="w-full max-w-2xl bg-slate-900/60 border border-slate-800 p-6 sm:p-8 rounded-3xl backdrop-blur-md shadow-2xl transition-all duration-300">
+            <div class="text-center mb-6">
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">Registro de Guerreros</h2>
+                <p class="text-sm text-slate-400">Ingresa los nombres de los 8 participantes para armar las llaves del torneo.</p>
+            </div>
+
+            <!-- Pre-fill button -->
+            <div class="flex justify-end mb-4">
+                <button onclick="fillDemoPlayers()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-950/40 border border-emerald-900/60 hover:bg-emerald-900/40 px-3 py-1.5 rounded-lg transition-all duration-200 flex items-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Llenar nombres aleatorios
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="players-input-grid">
+                <!-- 8 Input Fields will be generated here -->
+            </div>
+
+            <div id="registration-error" class="hidden mt-4 p-3 bg-rose-950/40 border border-rose-900/60 text-rose-300 text-sm rounded-xl text-center font-medium">
+                Por favor, llena los nombres de todos los 8 jugadores.
+            </div>
+
+            <div class="mt-8">
+                <button onclick="startTournament()" class="w-full py-4 bg-gradient-to-r from-violet-600 to-emerald-600 hover:from-violet-500 hover:to-emerald-500 text-white font-bold rounded-2xl shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 flex items-center justify-center gap-2 text-lg active:scale-95">
+                    <span>Generar Torneo</span>
+                    <i class="fa-solid fa-circle-play"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 2: TOURNAMENT BRACKET VIEW -->
+        <section id="step-bracket" class="hidden w-full transition-all duration-300">
+            <div class="text-center mb-6">
+                <span class="px-3 py-1 bg-violet-950 text-violet-400 text-xs font-bold rounded-full border border-violet-800 tracking-wider uppercase">Fase de Enfrentamientos</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-2">Árbol de Eliminación Directa</h2>
+                <p class="text-sm text-slate-400 mt-1">Quien pierde es eliminado automáticamente. ¡Sigue la tabla de posiciones!</p>
+            </div>
+
+            <!-- Bracket Columns -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center bg-slate-900/40 border border-slate-800/80 p-6 rounded-3xl backdrop-blur-sm shadow-xl relative overflow-hidden">
+                
+                <!-- Quarterfinals (Cuartos de Final) -->
+                <div class="space-y-4">
+                    <div class="text-xs font-bold tracking-wider uppercase text-slate-400 border-b border-slate-800 pb-2 flex justify-between">
+                        <span>Cuartos de Final</span>
+                        <span class="text-slate-500">Ronda 1</span>
+                    </div>
+                    <div id="bracket-r1" class="space-y-4">
+                        <!-- Quarterfinal Matches will render here -->
+                    </div>
+                </div>
+
+                <!-- Semifinals (Semifinales) -->
+                <div class="space-y-4">
+                    <div class="text-xs font-bold tracking-wider uppercase text-violet-400 border-b border-slate-800 pb-2 flex justify-between">
+                        <span>Semifinales</span>
+                        <span class="text-violet-500">Ronda 2</span>
+                    </div>
+                    <div id="bracket-r2" class="space-y-8 py-4 lg:py-8">
+                        <!-- Semifinal Matches will render here -->
+                    </div>
+                </div>
+
+                <!-- Grand Finals (Gran Final) -->
+                <div class="space-y-4">
+                    <div class="text-xs font-bold tracking-wider uppercase text-emerald-400 border-b border-slate-800 pb-2 flex justify-between">
+                        <span>Gran Final</span>
+                        <span class="text-emerald-500">Ronda 3</span>
+                    </div>
+                    <div id="bracket-r3" class="space-y-12 py-8 lg:py-16">
+                        <!-- Final Match will render here -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Action Button for Match -->
+            <div class="mt-8 flex flex-col items-center justify-center gap-4">
+                <button id="play-match-btn" onclick="openActiveMatch()" class="px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-2xl shadow-xl shadow-emerald-500/10 hover:shadow-emerald-400/20 transition-all duration-300 flex items-center gap-3 text-lg scale-100 hover:scale-105 active:scale-95 animate-pulse">
+                    <i class="fa-solid fa-gamepad text-xl"></i>
+                    <span id="play-match-btn-text">Iniciar Siguiente Encuentro</span>
+                </button>
+                <button onclick="resetTournament()" class="text-slate-500 hover:text-rose-400 text-sm font-semibold transition-all duration-200">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Reiniciar todo el torneo
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 3: MATCH GAME SCREEN (TIC-TAC-TOE BOARD) -->
+        <section id="step-game" class="hidden w-full max-w-4xl transition-all duration-300">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                
+                <!-- Game Info Panel (Left Side on LG) -->
+                <div class="lg:col-span-4 space-y-6 flex flex-col justify-between h-full bg-slate-900/60 border border-slate-800 p-6 rounded-3xl backdrop-blur-md">
+                    <div>
+                        <div class="text-xs font-bold text-violet-400 uppercase tracking-widest mb-1" id="game-round-title">Cuartos de Final</div>
+                        <h3 class="text-xl font-bold text-white mb-4">Batalla en Curso</h3>
+                        
+                        <!-- Player VS Player HUD -->
+                        <div class="space-y-3">
+                            <!-- Player X HUD -->
+                            <div id="hud-player-x" class="flex items-center justify-between p-3 rounded-xl border bg-slate-800/50 border-slate-700 transition-all duration-200">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-violet-600/20 text-violet-400 font-bold flex items-center justify-center border border-violet-500/30">
+                                        X
+                                    </div>
+                                    <span class="font-bold text-slate-200 text-sm truncate max-w-[120px]" id="hud-name-x">Jugador 1</span>
+                                </div>
+                                <span class="text-xs font-semibold px-2 py-1 bg-violet-500/10 text-violet-400 rounded-md border border-violet-500/20">Turno</span>
+                            </div>
+
+                            <div class="text-center text-slate-500 text-xs font-bold uppercase tracking-wider my-1">VS</div>
+
+                            <!-- Player O HUD -->
+                            <div id="hud-player-o" class="flex items-center justify-between p-3 rounded-xl border bg-slate-950/40 border-slate-800/80 transition-all duration-200">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 font-bold flex items-center justify-center border border-emerald-500/30">
+                                        O
+                                    </div>
+                                    <span class="font-bold text-slate-300 text-sm truncate max-w-[120px]" id="hud-name-o">Jugador 2</span>
+                                </div>
+                                <span class="text-xs font-semibold px-2 py-1 bg-emerald-500/10 text-emerald-400 rounded-md border border-emerald-500/20 hidden">Turno</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 30 SECONDS TIMED CONTAINER -->
+                    <div class="bg-slate-950/60 border border-slate-800 p-4 rounded-2xl flex flex-col items-center justify-center gap-2 text-center relative overflow-hidden">
+                        <!-- Progress bar at top -->
+                        <div class="absolute top-0 left-0 h-1 bg-gradient-to-r from-rose-500 to-amber-500 transition-all duration-1000" id="timer-bar" style="width: 100%;"></div>
+                        
+                        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tiempo de Juego</div>
+                        <div class="flex items-baseline gap-1">
+                            <span class="text-4xl font-extrabold text-white tracking-tight tabular-nums" id="timer-countdown">30</span>
+                            <span class="text-sm font-semibold text-rose-400">seg</span>
+                        </div>
+                        <p class="text-xxs text-slate-500 leading-normal max-w-[180px]">Si el tiempo se agota, el jugador con el turno actual perderá automáticamente la partida.</p>
+                    </div>
+
+                    <!-- Abort button -->
+                    <button onclick="abortMatch()" class="text-slate-500 hover:text-rose-400 text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-arrow-left"></i> Volver a los Brackets
+                    </button>
+                </div>
+
+                <!-- Active Board (Right Side on LG) -->
+                <div class="lg:col-span-8 flex flex-col items-center justify-center">
+                    
+                    <!-- Board Outer Container -->
+                    <div class="p-4 sm:p-6 bg-slate-900/40 border border-slate-800 rounded-3xl backdrop-blur-md glow-violet transition-all duration-300 w-full max-w-md aspect-square flex flex-col justify-between" id="board-container">
+                        
+                        <!-- 3x3 Grid -->
+                        <div class="grid grid-cols-3 gap-3 w-full h-full" id="board-grid">
+                            <!-- Cell 0 -->
+                            <button onclick="makeMove(0)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="0"></button>
+                            <!-- Cell 1 -->
+                            <button onclick="makeMove(1)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="1"></button>
+                            <!-- Cell 2 -->
+                            <button onclick="makeMove(2)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="2"></button>
+                            <!-- Cell 3 -->
+                            <button onclick="makeMove(3)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="3"></button>
+                            <!-- Cell 4 -->
+                            <button onclick="makeMove(4)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="4"></button>
+                            <!-- Cell 5 -->
+                            <button onclick="makeMove(5)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="5"></button>
+                            <!-- Cell 6 -->
+                            <button onclick="makeMove(6)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="6"></button>
+                            <!-- Cell 7 -->
+                            <button onclick="makeMove(7)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="7"></button>
+                            <!-- Cell 8 -->
+                            <button onclick="makeMove(8)" class="cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all" data-cell-index="8"></button>
+                        </div>
+
+                    </div>
+
+                    <!-- Interactive Notifications Inside Match -->
+                    <div id="match-toast" class="mt-4 p-3 bg-slate-800/80 border border-slate-700 rounded-xl text-xs font-semibold text-slate-300 text-center max-w-sm hidden">
+                        <!-- Toast messages go here -->
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- STEP 4: FINAL CELEBRATION SCREEN -->
+        <section id="step-victory" class="hidden w-full max-w-md bg-slate-900/60 border border-slate-800 p-8 rounded-3xl text-center backdrop-blur-md shadow-2xl relative overflow-hidden transition-all duration-500">
+            <!-- Confetti visual details -->
+            <div class="absolute -top-12 -left-12 w-24 h-24 bg-emerald-500/20 rounded-full blur-2xl"></div>
+            <div class="absolute -bottom-12 -right-12 w-24 h-24 bg-violet-500/20 rounded-full blur-2xl"></div>
+            
+            <div class="mb-6 flex justify-center">
+                <div class="relative">
+                    <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-yellow-500 to-amber-300 flex items-center justify-center shadow-xl animate-bounce">
+                        <i class="fa-solid fa-trophy text-4xl text-slate-950"></i>
+                    </div>
+                    <div class="absolute -bottom-2 -right-2 bg-emerald-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs border-2 border-slate-900 shadow">
+                        #1
+                    </div>
+                </div>
+            </div>
+
+            <span class="px-3 py-1 bg-emerald-950 text-emerald-400 text-xs font-bold rounded-full border border-emerald-800 tracking-wider uppercase">Campeón Absoluto</span>
+            
+            <h2 class="text-3xl font-extrabold text-white mt-4 mb-2 tracking-tight" id="champion-name">Jugador Legendario</h2>
+            <p class="text-sm text-slate-400 mb-8 max-w-xs mx-auto">¡Ha derrotado a todos sus oponentes y se corona con la victoria indiscutible en este torneo de Gato!</p>
+
+            <div class="space-y-3">
+                <button onclick="resetTournament()" class="w-full py-4 bg-gradient-to-r from-violet-600 to-emerald-600 hover:from-violet-500 hover:to-emerald-500 text-white font-bold rounded-xl shadow-lg transition-all active:scale-95">
+                    Organizar Otro Torneo
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <p>&copy; 2026 Arena de Gato. Creado para diversión instantánea.</p>
+            <div class="flex items-center gap-4">
+                <span class="text-slate-600">Eliminación Instantánea</span>
+                <span class="text-slate-600">|</span>
+                <span class="text-slate-600">30 Segundos por Batalla</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // --- Web Audio Synthesizer for Retro Game Effects ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let isMuted = false;
+
+        function playSound(type) {
+            if (isMuted) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click-x') {
+                    // Play higher retro synthesized synth beep
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now); // A4
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'click-o') {
+                    // Play medium-high retro tone
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(330, now); // E4
+                    osc.frequency.exponentialRampToValueAtTime(660, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'tick') {
+                    // Short low tick for countdown
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(150, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } else if (type === 'victory') {
+                    // Winning fanfare
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.3); // C6
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.setValueAtTime(0.2, now + 0.3);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                } else if (type === 'tie') {
+                    // Low disappointing sound
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(110, now + 0.3);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'timeout') {
+                    // Horn error sound
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.setValueAtTime(170, now + 0.15);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                }
+            } catch (e) {
+                console.warn('Audio context state issue:', e);
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('mute-icon');
+            if (isMuted) {
+                icon.className = 'fa-solid fa-volume-xmark';
+                icon.parentElement.classList.add('bg-rose-950/40', 'text-rose-400', 'border-rose-900/60');
+            } else {
+                icon.className = 'fa-solid fa-volume-high';
+                icon.parentElement.classList.remove('bg-rose-950/40', 'text-rose-400', 'border-rose-900/60');
+                // Resume audio context if suspended by browser security
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+        }
+    </script>
+
+    <script>
+        // --- Game and Tournament State variables ---
+        let players = []; 
+        let bracket = {
+            r1: [], // Quarterfinals: 4 matches of 2 players
+            r2: [], // Semifinals: 2 matches of 2 players
+            r3: []  // Final: 1 match of 2 players
+        };
+        
+        let currentRound = 1; // 1 = Quarterfinals, 2 = Semifinals, 3 = Finals
+        let activeMatchIdx = -1; // Index within the active round
+        
+        // Match playing state
+        let board = ['', '', '', '', '', '', '', '', ''];
+        let activePlayerSign = 'X'; // 'X' starts
+        let isGameActive = false;
+        let matchSecondsLeft = 30;
+        let gameTimerInterval = null;
+
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+            [0, 4, 8], [2, 4, 6]             // Diagonals
+        ];
+
+        // --- Initialize Registration Inputs on load ---
+        window.onload = function() {
+            renderRegistrationInputs();
+            // Try to resume audio context on first click
+            document.body.addEventListener('click', () => {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }, { once: true });
+        }
+
+        // Render input fields for 8 players
+        function renderRegistrationInputs() {
+            const container = document.getElementById('players-input-grid');
+            container.innerHTML = '';
+            for (let i = 1; i <= 8; i++) {
+                container.innerHTML += `
+                    <div class="relative group">
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Guerrero #${i}</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-500 group-focus-within:text-violet-400 transition-colors">
+                                <i class="fa-solid fa-user"></i>
+                            </span>
+                            <input type="text" id="p-input-${i}" placeholder="Nombre del Jugador ${i}" 
+                                class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 pl-10 pr-4 py-3 transition-all duration-200 outline-none placeholder-slate-600">
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Auto fill players for testing convenience
+        function fillDemoPlayers() {
+            const demoNames = ["Maximus", "GigaByte", "Omega", "Viper", "Zeus", "CyberStar", "Valkyria", "Shadow"];
+            for (let i = 1; i <= 8; i++) {
+                document.getElementById(`p-input-${i}`).value = demoNames[i - 1];
+            }
+            document.getElementById('registration-error').classList.add('hidden');
+        }
+    </script>
+
+    <script>
+        // --- Tournament Administration ---
+        function startTournament() {
+            const playersList = [];
+            let hasError = false;
+
+            for (let i = 1; i <= 8; i++) {
+                const name = document.getElementById(`p-input-${i}`).value.trim();
+                if (!name) {
+                    hasError = true;
+                } else {
+                    playersList.push(name);
+                }
+            }
+
+            if (hasError) {
+                const errBox = document.getElementById('registration-error');
+                errBox.classList.remove('hidden');
+                errBox.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+
+            document.getElementById('registration-error').classList.add('hidden');
+            players = playersList;
+
+            // Generate bracket R1 (4 matches of 2 players)
+            bracket.r1 = [
+                { p1: players[0], p2: players[1], winner: null, score: null, finished: false },
+                { p1: players[2], p2: players[3], winner: null, score: null, finished: false },
+                { p1: players[4], p2: players[5], winner: null, score: null, finished: false },
+                { p1: players[6], p2: players[7], winner: null, score: null, finished: false }
+            ];
+
+            // Initialize subsequent rounds clean
+            bracket.r2 = [
+                { p1: null, p2: null, winner: null, score: null, finished: false },
+                { p1: null, p2: null, winner: null, score: null, finished: false }
+            ];
+            bracket.r3 = [
+                { p1: null, p2: null, winner: null, score: null, finished: false }
+            ];
+
+            currentRound = 1;
+            activeMatchIdx = 0; // First match of R1
+
+            // Show bracket screen
+            showSection('step-bracket');
+            renderBrackets();
+            updateMatchActionControl();
+        }
+
+        function renderBrackets() {
+            // Render R1 (Quarterfinals)
+            const r1Container = document.getElementById('bracket-r1');
+            r1Container.innerHTML = '';
+            bracket.r1.forEach((m, idx) => {
+                const activeHighlight = (currentRound === 1 && activeMatchIdx === idx) 
+                    ? 'border-violet-500 glow-violet bg-violet-950/20' 
+                    : 'border-slate-800 bg-slate-900/50';
+                
+                r1Container.innerHTML += createMatchCardHtml(m, idx, 1, activeHighlight);
+            });
+
+            // Render R2 (Semifinals)
+            const r2Container = document.getElementById('bracket-r2');
+            r2Container.innerHTML = '';
+            bracket.r2.forEach((m, idx) => {
+                const activeHighlight = (currentRound === 2 && activeMatchIdx === idx) 
+                    ? 'border-violet-500 glow-violet bg-violet-950/20' 
+                    : 'border-slate-800 bg-slate-900/50';
+                
+                r2Container.innerHTML += createMatchCardHtml(m, idx, 2, activeHighlight);
+            });
+
+            // Render R3 (Finals)
+            const r3Container = document.getElementById('bracket-r3');
+            r3Container.innerHTML = '';
+            bracket.r3.forEach((m, idx) => {
+                const activeHighlight = (currentRound === 3 && activeMatchIdx === idx) 
+                    ? 'border-emerald-500 glow-emerald bg-emerald-950/20' 
+                    : 'border-slate-800 bg-slate-900/50';
+                
+                r3Container.innerHTML += createMatchCardHtml(m, idx, 3, activeHighlight);
+            });
+        }
+
+        function createMatchCardHtml(match, idx, roundNum, cardClass) {
+            const p1Name = match.p1 || 'Por definir';
+            const p2Name = match.p2 || 'Por definir';
+            
+            // Winners markup
+            const p1WonClass = match.winner && match.winner === match.p1 ? 'text-emerald-400 font-bold' : 'text-slate-300';
+            const p2WonClass = match.winner && match.winner === match.p2 ? 'text-emerald-400 font-bold' : 'text-slate-300';
+            
+            const p1Icon = match.winner && match.winner === match.p1 ? '<i class="fa-solid fa-crown text-amber-400 ml-1"></i>' : '';
+            const p2Icon = match.winner && match.winner === match.p2 ? '<i class="fa-solid fa-crown text-amber-400 ml-1"></i>' : '';
+
+            const p1Eliminated = match.winner && match.winner !== match.p1 ? 'line-through text-slate-600' : '';
+            const p2Eliminated = match.winner && match.winner !== match.p2 ? 'line-through text-slate-600' : '';
+
+            const badgeStatus = (currentRound === roundNum && activeMatchIdx === idx)
+                ? '<span class="absolute -top-2.5 right-4 px-2 py-0.5 bg-violet-600 text-[10px] uppercase font-black text-white rounded-md tracking-wider animate-pulse">Siguiente</span>'
+                : '';
+
+            return `
+                <div class="relative p-3.5 border rounded-2xl flex flex-col justify-between ${cardClass} transition-all duration-300">
+                    ${badgeStatus}
+                    <!-- Match Header -->
+                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex justify-between">
+                        <span>Frenesí #${idx + 1}</span>
+                        <span>${match.finished ? '<span class="text-emerald-500 font-bold">Terminado</span>' : 'Pendiente'}</span>
+                    </div>
+                    <!-- Match Players -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <span class="truncate pr-2 ${p1WonClass} ${p1Eliminated}">${p1Name}</span>
+                            <div class="flex items-center gap-1">
+                                ${p1Icon}
+                                <span class="font-bold text-slate-500">${match.winner === match.p1 ? 'G' : (match.winner ? 'P' : '')}</span>
+                            </div>
+                        </div>
+                        <div class="h-[1px] bg-slate-800/60 my-1"></div>
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <span class="truncate pr-2 ${p2WonClass} ${p2Eliminated}">${p2Name}</span>
+                            <div class="flex items-center gap-1">
+                                ${p2Icon}
+                                <span class="font-bold text-slate-500">${match.winner === match.p2 ? 'G' : (match.winner ? 'P' : '')}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateMatchActionControl() {
+            const btn = document.getElementById('play-match-btn');
+            const btnText = document.getElementById('play-match-btn-text');
+
+            if (currentRound > 3) {
+                // Torneo terminado!
+                btn.style.display = 'none';
+                return;
+            }
+
+            btn.style.display = 'flex';
+            let roundLabel = "Cuartos de Final";
+            if (currentRound === 2) roundLabel = "Semifinal";
+            if (currentRound === 3) roundLabel = "Gran Final";
+
+            let activeMatch = getActiveMatch();
+            if (activeMatch) {
+                btnText.textContent = `Pelear: ${activeMatch.p1} VS ${activeMatch.p2} (${roundLabel})`;
+            }
+        }
+
+        function getActiveMatch() {
+            if (currentRound === 1) return bracket.r1[activeMatchIdx];
+            if (currentRound === 2) return bracket.r2[activeMatchIdx];
+            if (currentRound === 3) return bracket.r3[activeMatchIdx];
+            return null;
+        }
+
+        function showSection(id) {
+            document.getElementById('step-registration').classList.add('hidden');
+            document.getElementById('step-bracket').classList.add('hidden');
+            document.getElementById('step-game').classList.add('hidden');
+            document.getElementById('step-victory').classList.add('hidden');
+
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function abortMatch() {
+            stopGameTimer();
+            isGameActive = false;
+            showSection('step-bracket');
+        }
+
+        function resetTournament() {
+            stopGameTimer();
+            isGameActive = false;
+            players = [];
+            bracket = { r1: [], r2: [], r3: [] };
+            currentRound = 1;
+            activeMatchIdx = -1;
+            showSection('step-registration');
+            stopConfetti();
+        }
+    </script>
+
+    <script>
+        // --- Active Game Module ---
+        function openActiveMatch() {
+            let activeMatch = getActiveMatch();
+            if (!activeMatch) return;
+
+            // Prepare Game Screen
+            let roundLabel = "Cuartos de Final";
+            if (currentRound === 2) roundLabel = "Semifinal";
+            if (currentRound === 3) roundLabel = "Gran Final";
+            document.getElementById('game-round-title').textContent = roundLabel;
+
+            // Set HUD Names
+            document.getElementById('hud-name-x').textContent = activeMatch.p1;
+            document.getElementById('hud-name-o').textContent = activeMatch.p2;
+
+            // Reset Game board & state
+            board = ['', '', '', '', '', '', '', '', ''];
+            activePlayerSign = 'X';
+            isGameActive = true;
+            matchSecondsLeft = 30;
+
+            // Reset Board UI UI Elements
+            const cells = document.querySelectorAll('#board-grid button');
+            cells.forEach(c => {
+                c.textContent = '';
+                c.className = "cell-anim aspect-square bg-slate-950/80 border border-slate-800 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-transparent hover:border-slate-700 focus:outline-none transition-all";
+            });
+
+            // Set Turn Highlights
+            updateTurnHudHighlights();
+
+            // Clear Toasts
+            const toast = document.getElementById('match-toast');
+            toast.classList.add('hidden');
+
+            // Set Glow Theme base
+            const container = document.getElementById('board-container');
+            container.className = "p-4 sm:p-6 bg-slate-900/40 border border-slate-800 rounded-3xl backdrop-blur-md glow-violet transition-all duration-300 w-full max-w-md aspect-square flex flex-col justify-between";
+
+            // Switch Screen
+            showSection('step-game');
+
+            // Start 30 seconds game timer
+            startGameTimer();
+        }
+
+        function updateTurnHudHighlights() {
+            const xHud = document.getElementById('hud-player-x');
+            const oHud = document.getElementById('hud-player-o');
+            
+            // Badges
+            const xBadge = xHud.querySelector('span:last-child');
+            const oBadge = oHud.querySelector('span:last-child');
+
+            if (activePlayerSign === 'X') {
+                xHud.className = "flex items-center justify-between p-3 rounded-xl border bg-violet-950/40 border-violet-500 glow-violet transition-all duration-200";
+                xBadge.classList.remove('hidden');
+
+                oHud.className = "flex items-center justify-between p-3 rounded-xl border bg-slate-950/40 border-slate-800/80 transition-all duration-200";
+                oBadge.classList.add('hidden');
+            } else {
+                oHud.className = "flex items-center justify-between p-3 rounded-xl border bg-emerald-950/40 border-emerald-500 glow-emerald transition-all duration-200";
+                oBadge.classList.remove('hidden');
+
+                xHud.className = "flex items-center justify-between p-3 rounded-xl border bg-slate-950/40 border-slate-800/80 transition-all duration-200";
+                xBadge.classList.add('hidden');
+            }
+        }
+
+        // Timer Module
+        function startGameTimer() {
+            if (gameTimerInterval) clearInterval(gameTimerInterval);
+
+            updateTimerUI();
+            
+            gameTimerInterval = setInterval(() => {
+                if (!isGameActive) return;
+                
+                matchSecondsLeft--;
+                playSound('tick');
+                updateTimerUI();
+
+                if (matchSecondsLeft <= 0) {
+                    clearInterval(gameTimerInterval);
+                    handleTimeoutLoss();
+                }
+            }, 1000);
+        }
+
+        function stopGameTimer() {
+            if (gameTimerInterval) {
+                clearInterval(gameTimerInterval);
+                gameTimerInterval = null;
+            }
+        }
+
+        function updateTimerUI() {
+            const countEl = document.getElementById('timer-countdown');
+            const barEl = document.getElementById('timer-bar');
+
+            countEl.textContent = matchSecondsLeft;
+            const percentage = (matchSecondsLeft / 30) * 100;
+            barEl.style.width = `${percentage}%`;
+
+            // Color adjustments
+            if (matchSecondsLeft > 15) {
+                barEl.className = "absolute top-0 left-0 h-1 bg-gradient-to-r from-violet-500 to-emerald-500 transition-all duration-1000";
+                countEl.className = "text-4xl font-extrabold text-white tracking-tight tabular-nums";
+            } else if (matchSecondsLeft > 5) {
+                barEl.className = "absolute top-0 left-0 h-1 bg-amber-500 transition-all duration-1000";
+                countEl.className = "text-4xl font-extrabold text-amber-400 tracking-tight tabular-nums";
+            } else {
+                barEl.className = "absolute top-0 left-0 h-1 bg-rose-600 animate-pulse transition-all duration-1000";
+                countEl.className = "text-4xl font-extrabold text-rose-500 tracking-tight tabular-nums animate-ping absolute";
+                // Let's keep a stable text element and only pulse classes
+                countEl.className = "text-4xl font-extrabold text-rose-500 tracking-tight tabular-nums animate-pulse";
+            }
+        }
+
+        function handleTimeoutLoss() {
+            isGameActive = false;
+            playSound('timeout');
+
+            const activeMatch = getActiveMatch();
+            // Whichever player had the active turn loses because their 30s game timer expired!
+            // In a tight 30s match, fast play is required!
+            const loserName = activePlayerSign === 'X' ? activeMatch.p1 : activeMatch.p2;
+            const winnerName = activePlayerSign === 'X' ? activeMatch.p2 : activeMatch.p1;
+
+            showToastNotification(`¡Tiempo Agotado! ${loserName} demoró demasiado. ${winnerName} gana por tiempo.`);
+            
+            setTimeout(() => {
+                finishActiveMatch(winnerName);
+            }, 3000);
+        }
+
+        function showToastNotification(text) {
+            const toast = document.getElementById('match-toast');
+            toast.textContent = text;
+            toast.classList.remove('hidden');
+        }
+    </script>
+
+    <script>
+        function makeMove(cellIndex) {
+            if (!isGameActive || board[cellIndex] !== '') return;
+
+            // Set board state
+            board[cellIndex] = activePlayerSign;
+            
+            // Audio feed
+            playSound(activePlayerSign === 'X' ? 'click-x' : 'click-o');
+
+            // Render on UI
+            const cellBtn = document.querySelector(`[data-cell-index='${cellIndex}']`);
+            cellBtn.textContent = activePlayerSign;
+            
+            // Visual style injection depending on signature
+            if (activePlayerSign === 'X') {
+                cellBtn.className = "cell-anim aspect-square bg-slate-900 border border-violet-500/50 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-violet-400 focus:outline-none transition-all shadow-inner glow-violet";
+            } else {
+                cellBtn.className = "cell-anim aspect-square bg-slate-900 border border-emerald-500/50 rounded-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-emerald-400 focus:outline-none transition-all shadow-inner glow-emerald";
+            }
+
+            // Check results
+            checkGameResult();
+        }
+
+        function checkGameResult() {
+            let roundWon = false;
+            let winningPattern = [];
+
+            for (let i = 0; i < winningConditions.length; i++) {
+                const winCondition = winningConditions[i];
+                let a = board[winCondition[0]];
+                let b = board[winCondition[1]];
+                let c = board[winCondition[2]];
+
+                if (a === '' || b === '' || c === '') {
+                    continue;
+                }
+                if (a === b && b === c) {
+                    roundWon = true;
+                    winningPattern = winCondition;
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                isGameActive = false;
+                stopGameTimer();
+                playSound('victory');
+
+                // Animate winning cells
+                winningPattern.forEach(idx => {
+                    const cellBtn = document.querySelector(`[data-cell-index='${idx}']`);
+                    cellBtn.classList.add('bg-gradient-to-tr', 'from-yellow-400', 'to-amber-500', 'text-slate-950', 'border-yellow-400');
+                    cellBtn.classList.remove('text-violet-400', 'text-emerald-400');
+                });
+
+                const activeMatch = getActiveMatch();
+                const winnerName = activePlayerSign === 'X' ? activeMatch.p1 : activeMatch.p2;
+
+                showToastNotification(`¡Victoria para ${winnerName}! Siguiente nivel listo.`);
+                
+                // Finalize match and proceed
+                setTimeout(() => {
+                    finishActiveMatch(winnerName);
+                }, 2200);
+
+                return;
+            }
+
+            // Check for Tie
+            let roundDraw = !board.includes('');
+            if (roundDraw) {
+                isGameActive = false;
+                stopGameTimer();
+                playSound('tie');
+                
+                showToastNotification("¡Empate! Partida de desempate obligatoria instantánea.");
+                
+                // Rematch draw protocol
+                setTimeout(() => {
+                    openActiveMatch(); // restructures the board instantly with fresh 30s timer
+                }, 2200);
+                return;
+            }
+
+            // Toggle turn
+            activePlayerSign = activePlayerSign === 'X' ? 'O' : 'X';
+            updateTurnHudHighlights();
+        }
+    </script>
+
+    <script>
+        // --- Advancement / Placement Logic ---
+        function finishActiveMatch(winnerName) {
+            let activeMatch = getActiveMatch();
+            activeMatch.winner = winnerName;
+            activeMatch.finished = true;
+
+            // Push the winner to the next round slots
+            propagateWinner(winnerName);
+
+            // Find next match to play
+            advanceTournamentTurn();
+        }
+
+        function propagateWinner(winnerName) {
+            // R1 Winners populate R2 (Semifinals) slots
+            if (currentRound === 1) {
+                // Match 0, 1 winners go to Semifinal 0. Match 2, 3 winners go to Semifinal 1.
+                if (activeMatchIdx === 0) bracket.r2[0].p1 = winnerName;
+                if (activeMatchIdx === 1) bracket.r2[0].p2 = winnerName;
+                if (activeMatchIdx === 2) bracket.r2[1].p1 = winnerName;
+                if (activeMatchIdx === 3) bracket.r2[1].p2 = winnerName;
+            }
+            // R2 Winners populate R3 (Finals) slots
+            else if (currentRound === 2) {
+                if (activeMatchIdx === 0) bracket.r3[0].p1 = winnerName;
+                if (activeMatchIdx === 1) bracket.r3[0].p2 = winnerName;
+            }
+        }
+
+        function advanceTournamentTurn() {
+            activeMatchIdx++;
+
+            // Check round completion boundaries
+            if (currentRound === 1 && activeMatchIdx > 3) {
+                currentRound = 2;
+                activeMatchIdx = 0;
+            } else if (currentRound === 2 && activeMatchIdx > 1) {
+                currentRound = 3;
+                activeMatchIdx = 0;
+            } else if (currentRound === 3 && activeMatchIdx > 0) {
+                // Torneo completado! Crown champion
+                currentRound = 4; // Final state
+            }
+
+            if (currentRound === 4) {
+                const grandChampion = bracket.r3[0].winner;
+                crownChampion(grandChampion);
+            } else {
+                showSection('step-bracket');
+                renderBrackets();
+                updateMatchActionControl();
+            }
+        }
+
+        function crownChampion(championName) {
+            document.getElementById('champion-name').textContent = championName;
+            showSection('step-victory');
+            startConfetti();
+            playSound('victory');
+        }
+    </script>
+
+    <script>
+        // --- Canvas Confetti Celebration Module ---
+        let confettiInterval = null;
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let confettiArr = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        class ConfettiParticle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.r = Math.random() * 6 + 4;
+                this.d = Math.random() * canvas.height;
+                this.color = `hsl(${Math.random() * 360}, 100%, 60%)`;
+                this.tilt = Math.random() * 10 - 5;
+                this.tiltAngleChan = Math.random() * 0.1 + 0.05;
+                this.tiltAngle = 0;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.lineWidth = this.r;
+                ctx.strokeStyle = this.color;
+                ctx.moveTo(this.x + this.tilt + this.r / 2, this.y);
+                ctx.lineTo(this.x + this.tilt, this.y + this.tilt + this.r / 2);
+                ctx.stroke();
+            }
+            update() {
+                this.tiltAngle += this.tiltAngleChan;
+                this.y += (Math.cos(this.d) + 3 + this.r / 2) / 2;
+                this.tilt = Math.sin(this.tiltAngle - this.r / 2) * 15;
+
+                if (this.y > canvas.height) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = -20;
+                    this.tilt = Math.random() * 10 - 5;
+                }
+            }
+        }
+
+        function startConfetti() {
+            resizeCanvas();
+            confettiArr = [];
+            for (let i = 0; i < 150; i++) {
+                confettiArr.push(new ConfettiParticle());
+            }
+
+            if (confettiInterval) clearInterval(confettiInterval);
+            confettiInterval = setInterval(drawConfettiFrame, 20);
+        }
+
+        function stopConfetti() {
+            if (confettiInterval) {
+                clearInterval(confettiInterval);
+                confettiInterval = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawConfettiFrame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            confettiArr.forEach(p => {
+                p.update();
+                p.draw();
+            });
+        }
+    </script>
+</body>
+</html>
